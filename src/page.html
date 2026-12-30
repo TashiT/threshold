@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Threshold</title>
+<meta name="description" content="An endless generative artwork. Drifting circles must meet a changing law, step by step, before a new form is born, and every form then bends the circles that made it.">
+<style>
+/*FONTS*/
+:root{color-scheme:dark;--bg:#0a0c16;--ink:#f3f0e7;--mid:#a3a5b3;--line:#262a3b;--up:#141826;--warm:hsl(25,80%,66%);--cool:hsl(205,80%,66%);--serif:"STIX Two Text",Georgia,serif;--side:min(100vw,50dvh);--tabs:52px}
+*{box-sizing:border-box;margin:0;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+h1,h2,h3{font-family:var(--serif);font-weight:500;line-height:1.12;text-wrap:balance}
+h1{font-size:34px}h2{font-size:27px}h3{font-size:20px}
+p{max-width:62ch}.dim{color:var(--mid)}.small{font-size:14px}
+button{font:inherit;color:var(--ink);background:var(--up);border:1px solid var(--line);border-radius:999px;padding:9px 16px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--mid)}:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+
+#stagebox{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:var(--bg);display:grid;place-items:center}
+#stage{position:relative;width:var(--side);aspect-ratio:1;overflow:hidden;background:var(--bg);cursor:pointer}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#big{opacity:0;pointer-events:none}
+#big.held{opacity:1;background:var(--bg)}
+#big.born{animation:born 7s ease forwards}
+@keyframes born{0%{opacity:0;transform:scale(.1)}15%,55%{opacity:1;transform:none}88%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(.133)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.133)}}
+@media(prefers-reduced-motion:reduce){@keyframes born{0%{opacity:0}15%,70%{opacity:1}100%{opacity:0}}}
+#cap{position:absolute;left:12px;right:12px;bottom:10px;pointer-events:none;font:500 17px/1.25 var(--serif);text-shadow:0 0 6px var(--bg),0 0 2px var(--bg),0 1px 3px var(--bg);white-space:pre-line}
+.over{position:absolute;display:flex;gap:6px;right:8px;top:8px}
+.over button{min-height:40px;padding:6px 13px;font-size:14px;background:#0a0c16cc}
+body.art #panel,body.art #cap{display:none}
+body.art #stagebox{min-height:100dvh;position:static}body.art{--side:min(100vw,100dvh)}
+
+nav{position:sticky;top:calc(var(--side) + env(safe-area-inset-top,0px));z-index:2;background:var(--bg);display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);height:var(--tabs)}
+nav button{border:0;border-radius:0;background:none;color:var(--mid);padding:0;border-bottom:2px solid transparent}
+nav button[aria-current=true]{color:var(--ink);border-color:var(--ink)}
+.tab{padding:22px 16px 60px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(max-width:879px){#law{gap:14px;padding-top:14px}#law h1{font-size:27px}.intro{order:9}#law h2{font-size:24px}.count b{font-size:54px}}
+@media(min-width:880px){
+ :root{--side:min(100dvh,100vw - clamp(400px,37vw,560px))}
+ body{display:grid;grid-template-columns:minmax(0,1fr) clamp(400px,37vw,560px);height:100dvh;overflow:hidden}
+ body.art{display:block}
+ #stagebox{position:static;height:100%}#panel{overflow-y:auto;height:100%;border-left:1px solid var(--line);overscroll-behavior:contain}
+ nav{top:0}.tab{padding:28px 28px 80px}#cap{font-size:20px;left:18px;bottom:16px}
+}
+
+.sign{width:30px;height:30px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5}.sign .f{fill:currentColor}
+.ask{display:grid;gap:10px}
+.count{display:flex;align-items:center;gap:16px}.count b{font:500 64px/1 var(--serif);font-variant-numeric:tabular-nums lining-nums;flex:none;min-width:1.05em;text-align:center}.count p{color:var(--mid);margin-top:4px}
+#track{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#track span{display:flex;gap:2px;padding:3px 5px;border:1px solid var(--line);border-radius:8px;color:var(--mid)}#track .sign{width:19px;height:19px}#track .now{border-color:var(--ink);color:var(--ink)}#track .done{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.strip{position:relative;height:92px}.strip svg{position:absolute;inset:16px 0 22px;width:100%;height:54px;display:block}
+.strip i{position:absolute;top:8px;height:62px;width:2px;margin-left:-1px;background:var(--ink);transition:left .15s linear}.strip i::before{content:"";position:absolute;top:-4px;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.strip span{position:absolute;bottom:0;font-size:13px;color:var(--mid);white-space:nowrap}
+.bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink)}
+.both{color:var(--mid);font:italic 18px var(--serif)}
+#steps{list-style:none;padding:0;display:grid}
+#steps li{display:flex;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line);color:var(--mid)}
+#steps li.now{color:var(--ink)}#steps li small{margin-left:auto;flex:none;font-size:13px;padding-left:8px}
+#steps li.done .sign{color:var(--bg);background:var(--ink);border-radius:8px}#steps .signs{display:flex;gap:4px;flex:none;width:64px}
+
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:10px 34px;overflow-x:auto;padding:10px 0;font-size:19px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.m{display:inline-block;overflow:visible;fill:currentColor;stroke:currentColor;stroke-width:13;font-size:1.1em}.m.d{display:block;flex:none;font-size:1.16em}#shapes{position:absolute;width:0;height:0}
+.pars{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:18px;line-height:1.4}.sn{white-space:nowrap}.sn .eqs{margin:0 .28em}
+@media(max-width:480px){.eq{font-size:17px;gap:10px 24px}}
+.live{color:var(--ink);font-variant-numeric:tabular-nums}
+
+#tolaws{margin-top:12px;padding:6px 14px;min-height:40px;font-size:14px}#alllaws{display:grid;gap:10px;justify-items:start;border-top:1px solid var(--line);padding-top:22px;scroll-margin-top:calc(var(--tabs) + 8px)}#laws{width:100%}#laws details{border-top:1px solid var(--line)}#laws summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;min-height:48px;padding:6px 0;cursor:pointer;list-style:none}#laws summary::-webkit-details-marker{display:none}#laws summary>span:first-child{font:500 18px var(--serif);min-width:4.2em}#laws summary .dim{margin-left:auto}#laws .signs{display:flex;gap:4px;color:var(--mid)}#laws .sign{width:20px;height:20px}#laws ol{padding-left:22px;display:grid;gap:4px;margin:2px 0 12px}#laws details button{margin-bottom:14px}
+#beyond{position:fixed;inset:0;z-index:9;opacity:0;transition:opacity 1.2s;background:var(--bg)}#beyond.on{opacity:1}.sky{width:100%;height:100%;display:block}.skywords{position:absolute;left:5vw;right:5vw;bottom:max(9vh,60px);max-width:none;text-align:center;font:500 clamp(24px,3.4vw,42px)/1.2 var(--serif);opacity:0;transition:opacity 1.6s;text-shadow:0 0 18px var(--bg),0 0 6px var(--bg)}.skynote{position:absolute;left:max(18px,env(safe-area-inset-left,0px));top:max(24px,env(safe-area-inset-top,0px));color:var(--mid)}.skyback{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));background:#0a0c16aa}
+#who{display:grid;gap:14px}#who .top{display:flex;gap:16px;align-items:center}#who canvas{width:132px;height:132px;flex:none;background:#070810;border-radius:12px}
+.act{display:grid;gap:2px;border-top:1px solid var(--line);padding-top:12px}.act header{display:flex;gap:12px;align-items:center}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+#list button{border-radius:12px;padding:6px 6px 8px;display:grid;gap:4px;justify-items:center;font-size:14px;line-height:1.2;background:none}
+#list button[aria-pressed=true]{border-color:var(--ink);background:var(--up)}#list canvas{width:100%;aspect-ratio:1}#list .bar{width:100%}
+
+#chips{display:flex;gap:6px;overflow-x:auto;margin:0 -16px;padding:2px 16px;scrollbar-width:none}#chips button{flex:none;font-size:14px;padding:6px 14px}
+#math section{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line);padding-top:22px;scroll-margin-top:calc(var(--tabs) + 8px)}
+#math h3{display:flex;gap:10px;align-items:center;margin-top:12px}#math ul{padding-left:20px;display:grid;gap:8px}
+@media(max-width:879px){#alllaws,#math section{scroll-margin-top:calc(var(--side) + var(--tabs) + 8px)}}
+
+label{display:grid;gap:4px}label b{font:500 24px var(--serif)}
+input{width:100%;height:32px;accent-color:var(--ink)}
+#shelf{display:flex;flex-wrap:wrap;gap:8px}#shelf button{padding:4px;border-radius:12px;background:none}#shelf canvas{width:72px;height:72px;display:block}
+</style>
+</head>
+<body>
+<!--SHAPES-->
+<div id="stagebox"><div id="stage"><canvas id="w" width="900" height="900"></canvas><canvas id="old" width="900" height="900"></canvas><canvas id="life" width="900" height="900"></canvas><canvas id="big" width="900" height="900"></canvas>
+<p id="cap"></p>
+<div class="over" id="tools"><button id="pause">Pause</button><button id="art">Art only</button></div>
+<div class="over" id="bigtools" hidden><button id="save" hidden>Save 4096 px</button><button id="close">Close</button></div>
+</div></div>
+<div id="panel">
+<nav aria-label="Views"><button data-tab="law">Law</button><button data-tab="forms">Forms</button><button data-tab="math">Math</button><button data-tab="controls">Controls</button></nav>
+
+<div class="tab" id="law">
+<h1>Threshold</h1><p class="dim intro">Something new is born only when every demand is met, in order. Then it lives, and bends the world by the law that made it.</p>
+<div><p id="count"></p><div id="track" aria-hidden="true"></div><button id="tolaws">See all the laws</button></div>
+<div id="ask" class="ask"></div>
+<p id="note" role="status" class="dim"></p>
+<ol id="steps"></ol>
+<section id="alllaws"><h2>Every law so far</h2><p id="lawsline"></p><div id="laws"></div><button id="morelaws" hidden>Show older laws</button><p class="dim small">There is no list of laws to come. The next one is written only when this one is met, from the eight demands on the Math page and from what your world has done by then.</p></section>
+</div>
+
+<div class="tab" id="forms" hidden>
+<p class="dim">A living form pushes the circles with the same demands that made it. The ring in the picture is how far this one reaches, and the arrows show where it pushes each circle now.</p>
+<div id="who"></div>
+<h2 id="alive"></h2>
+<div id="list"></div>
+</div>
+
+<div class="tab" id="math" hidden>
+<header><h2>Every equation that runs this world</h2><p class="dim">The numbers for “now” are read live from the picture. The world is a square, 900 units wide, and leaving one edge brings a circle or form back at the opposite one.</p></header>
+<div id="chips"></div>
+
+<section id="m-letters" data-chip="Letters"><h2>The letters</h2>
+<ul>
+<li>$U$ is a fresh random number from 0 to 1, drawn again each time it appears.</li>
+<li>Circle $i$ is at $\mathbf p_i=(x_i,y_i)$, heads in direction $\theta_i$, and has size $r_i$ and resting size $R_i$.</li>
+<li>Form $b$ is at $\mathbf q_b$, moves by $\mathbf V_b$, and has weight $M_b$ and its own direction $\phi_b$.</li>
+<li>$\mathbf c=(450,450)$ is the center of the world, and $G$ is the gravity control.</li>
+<li>The arrow $\leftarrow$ means “becomes”.</li>
+</ul>
+<p>Circles take <span class="live" data-now="speed"></span> steps in every drawn frame. Forms move once per frame, whatever the speed.</p>
+<h3>The short way around</h3>
+<div class="eq">$$w(\delta)=\big((\delta+450)\bmod 900\big)-450$$</div>
+<p class="dim">Gravity, swallowing and explosions measure distance this way, so they work across the edges. Touching and the eight pushes measure straight across the picture.</p>
+</section>
+
+<section id="m-move" data-chip="Circles move"><h2>How a circle moves</h2>
+<h3>At the start</h3>
+<div class="eq">$$x_i,\,y_i=900\,U\qquad \theta_i=2\pi U\qquad R_i=35+45\,U$$</div>
+<p class="dim">There are 34 circles, 17 <span style="color:var(--warm)">orange</span> and 17 <span style="color:var(--cool)">blue</span>.</p>
+<h3>Every step</h3>
+<div class="eq">$$\theta_i\leftarrow\theta_i+0.12\,(U-\tfrac12)$$</div>
+<p class="dim">It wobbles: the heading turns by at most 0.06, about 3.4 degrees.</p>
+<div class="eq">$$r_i\leftarrow r_i+0.02\,(R_i-r_i)$$</div>
+<p class="dim">A swollen circle shrinks back to its own size, 2% of the way each step.</p>
+<p>Now the living forms act on it, as set out below.</p>
+<div class="eq">$$\begin{aligned}x_i&\leftarrow(x_i+1.4\cos\theta_i+g_{x,i})\bmod 900\\ y_i&\leftarrow(y_i+1.4\sin\theta_i+g_{y,i})\bmod 900\end{aligned}$$</div>
+<p class="dim">It moves 1.4 units forward, plus the drift $\mathbf g_i$ that gravity has given it.</p>
+</section>
+
+<section id="m-count" data-chip="The eight demands"><h2>The eight demands</h2>
+<h3>When two circles touch</h3>
+<div class="eq">$$A_{ij}=\begin{cases}1&\text{if }|\mathbf p_i-\mathbf p_j|^2<(r_i+r_j)^2\\0&\text{otherwise}\end{cases}$$</div>
+<p class="dim">Their centers are closer than their two sizes added together. $n$ below is the number the law compares with its target.</p>
+<h3 data-sign="gather">One gathering</h3><div class="eq" id="eq-gather">$$n=\max_i\,|C_i|$$</div><p>$C_i$ is every circle you can reach from $i$ by stepping from touch to touch. The biggest such group counts. <span class="live" data-now="gather"></span></p>
+<h3 data-sign="touch">Touches</h3><div class="eq" id="eq-touch">$$n=\sum_{i<j}A_{ij}$$</div><p>Every touching pair, counted once. <span class="live" data-now="touch"></span></p>
+<h3 data-sign="alone">Touching no one</h3><div class="eq" id="eq-alone">$$n=\#\Big\{\,i:\sum_{j\ne i}A_{ij}=0\,\Big\}$$</div><p>The number of circles with no touch at all. <span class="live" data-now="alone"></span></p>
+<h3 data-sign="accord">Heading the same way</h3><div class="eq" id="eq-accord">$$n=\max_i\,\#\big\{\,j:(\theta_j-\theta_i)\bmod 2\pi<0.77\,\big\}$$</div><p>The most circles whose headings fit in one slice of 0.77, about 44 degrees. They can be anywhere in the world. <span class="live" data-now="accord"></span></p>
+<h3 data-sign="triad">Trios</h3><div class="eq" id="eq-triad">$$n=\sum_{i<j<k}A_{ij}\,A_{jk}\,A_{ik}$$</div><p>Every three circles that all touch each other. <span class="live" data-now="triad"></span></p>
+<h3 data-sign="mixed">Touches between opposite colors</h3><div class="eq" id="eq-mixed">$$n=\sum_{i<j}A_{ij}\,[\,\text{color}_i\ne\text{color}_j\,]$$</div><p>The bracket is 1 when the colors differ and 0 when they match. <span class="live" data-now="mixed"></span></p>
+<h3 data-sign="quarter">Crowded into one quarter</h3><div class="eq" id="eq-quarter">$$n=\max_{Q}\,\#\{\,i:\mathbf p_i\in Q\,\}$$</div><p>The world is cut into four squares at 450, and the fullest one, $Q$, counts. <span class="live" data-now="quarter"></span></p>
+<h3 data-sign="heart">An empty center</h3><div class="eq" id="eq-heart">$$n=\Big\lfloor\min_i|\mathbf p_i-\mathbf c|\Big\rfloor$$</div><p>The distance from the center to the nearest circle’s middle, rounded down. <span class="live" data-now="heart"></span></p>
+</section>
+
+<section id="m-law" data-chip="How a law is made"><h2>How a law is made</h2>
+<p>$\ell$ is how many laws have been met so far. Now $\ell=$ <span class="live sn" data-now="level"></span>.</p>
+<div class="eq">$$\text{steps}=5+\min\!\big(3,\lfloor \ell/2\rfloor\big)$$</div>
+<p class="dim">Laws grow from 5 steps to 8 and then stay there.</p>
+<div class="eq">$$P(\text{two at once})=\min(0.7,\;0.4+0.05\,\ell)$$</div>
+<p class="dim">This is the chance that a step asks for two demands at the same moment, now <span class="live" data-now="pair"></span>. Which demands they are is a free draw from the eight. “Touching no one” is never paired with a gathering, touches, trios or mixed touches.</p>
+<h3>How hard each target is</h3>
+<div class="eq">$$\text{target}=\max\!\big(1,\;S_{\lfloor 799\,q\rfloor}\big)$$</div>
+<p>$S$ is what this world really did: 800 looks at the same count, one every 10 steps, sorted from lowest to highest and numbered from 0. So the world sets its own bar, and the bar moves as the world changes.</p>
+<div class="eq">$$q_{\text{alone}}=\min(0.97,\;0.92+0.005\,\ell)\qquad q_{\text{pair}}=0.75$$</div>
+<p class="dim">$q$ is $q_{\text{alone}}$ for a demand on its own and $q_{\text{pair}}$ for each of two. Alone, a demand asks for something the world reached in about 8 of 100 looks, and later in about 3.</p>
+<h3>When a step is met</h3>
+<div class="eq">$$n_k\ge \text{target}_k\ \text{ for each demand } k\qquad t>45$$</div>
+<p class="dim">Both must hold in the same instant. $t$ is the number of circle steps since the last change, now <span class="live" data-now="wait"></span>. After 3,600 the step is rewritten and one finished step is lost.</p>
+</section>
+
+<section id="m-act" data-chip="What forms do"><h2>What a form does to the circles</h2>
+<div class="eq">$$s=1-\frac{d}{170}\qquad d\le170$$</div>
+<p class="dim">$d$ is the distance from form to circle. The push is strongest up close and fades to nothing at 170 units.</p>
+<div class="eq">$$P_k=\min\!\big(1,\tfrac12 c_k\big)\qquad v=s\,P_k$$</div>
+<p class="dim">$c_k$ is how many times demand $k$ stood in the law that made the form. Once gives half strength, twice or more gives full strength.</p>
+<div class="eq">$$\hat{\mathbf u}=\frac{\mathbf q_b-\mathbf p_i}{d}\qquad \hat{\mathbf u}_\perp=(-\hat u_y,\;\hat u_x)$$</div>
+<p class="dim">$\hat{\mathbf u}$ points from the circle to the form, and $\hat{\mathbf u}_\perp$ is the same arrow turned a quarter. Each demand the form carries adds its own part to the push $\mathbf f$, which starts at zero every step.</p>
+<h3 data-sign="gather">Gathering pulls circles together</h3><div class="eq" id="ef-gather">$$\mathbf f\leftarrow\mathbf f+v\,\hat{\mathbf u}$$</div><p class="live" data-by="gather"></p>
+<h3 data-sign="touch">Touches swell them</h3><div class="eq" id="ef-touch">$$r_i\leftarrow\min(1.4\,R_i,\;r_i+v)$$</div><p class="live" data-by="touch"></p>
+<h3 data-sign="alone">Touching no one drives them apart</h3><div class="eq" id="ef-alone">$$\mathbf f\leftarrow\mathbf f-v\,\hat{\mathbf u}$$</div><p class="live" data-by="alone"></p>
+<h3 data-sign="accord">Heading the same way turns them</h3><div class="eq" id="ef-accord">$$\theta_i\leftarrow\theta_i+0.12\,v\sin(\phi_b-\theta_i)$$</div><p class="dim">The form’s own direction $\phi_b$ turns by 0.004 each frame. The sine of the difference is the same term that the Kuramoto model uses for things that fall into step.</p><p class="live" data-by="accord"></p>
+<h3 data-sign="triad">Trios hold them in a ring</h3><div class="eq" id="ef-triad">$$\mathbf f\leftarrow\mathbf f+v\,\frac{d-60}{60}\,\hat{\mathbf u}$$</div><p class="dim">Farther than 60 units it pulls in, closer than 60 it pushes out, so circles settle on a ring.</p><p class="live" data-by="triad"></p>
+<h3 data-sign="mixed">Mixed touches swirl the colors</h3><div class="eq" id="ef-mixed">$$\mathbf f\leftarrow\mathbf f\pm v\,\hat{\mathbf u}_\perp$$</div><p class="dim">Plus for <span style="color:var(--warm)">orange</span>, minus for <span style="color:var(--cool)">blue</span>, so they circle in opposite directions.</p><p class="live" data-by="mixed"></p>
+<h3 data-sign="quarter">One quarter herds them</h3><div class="eq" id="ef-quarter">$$\mathbf f\leftarrow\mathbf f+v\,\frac{\mathbf m-\mathbf p_i}{300}$$</div><p class="dim">$\mathbf m$ is the middle of the quarter the form is in, at 225 or 675 each way.</p><p class="live" data-by="quarter"></p>
+<h3 data-sign="heart">The empty center clears the center</h3><div class="eq" id="ef-heart">$$\mathbf f\leftarrow\mathbf f+v\,\frac{\mathbf p_i-\mathbf c}{|\mathbf p_i-\mathbf c|}$$</div><p class="live" data-by="heart"></p>
+<h3>Then all pushes land together</h3>
+<div class="eq">$$\mathbf p_i\leftarrow\mathbf p_i+\frac{\mathbf f}{\max(1,\;|\mathbf f|/1.2)}$$</div>
+<p class="dim">However many forms push, a circle is moved at most 1.2 units per step this way.</p>
+</section>
+
+<section id="m-grav" data-chip="Gravity"><h2>Gravity</h2>
+<div class="eq">$$\mathbf d_b=w(\mathbf q_b-\mathbf p)\qquad\mathbf a(\mathbf p)=\sum_b 3\,G\,M_b\,\frac{\mathbf d_b}{\big(|\mathbf d_b|^2+40^2\big)^{3/2}}$$</div>
+<p>Newton’s pull, falling with the square of the distance, plus $40^2$ below so that it never becomes endless up close. That is known as Plummer softening. $\mathbf d_b$ is the short way from the point $\mathbf p$ to form $b$, with $w$ applied to left-right and up-down separately. Now $G=$ <span class="live sn" data-now="G"></span>, and the living forms weigh <span class="live" data-now="M"></span> in all.</p>
+<h3>On circles, every step</h3>
+<div class="eq">$$\mathbf g_i\leftarrow 0.99\,\big(\mathbf g_i+\mathbf a(\mathbf p_i)\big)\qquad \mathbf g_i\leftarrow\frac{\mathbf g_i}{\max(1,\;|\mathbf g_i|/0.8)}$$</div>
+<p class="dim">The drift loses 1% each step and never passes 0.8.</p>
+<h3>On forms, every frame</h3>
+<div class="eq">$$\mathbf e=0.0002\,\operatorname{sgn}(\mathbf p_{\text{near}}-\mathbf q_b)\qquad\mathbf V_b\leftarrow 0.999\,\big(\mathbf V_b+\mathbf a(\mathbf q_b)+\mathbf e\big)$$</div>
+<div class="eq">$$\mathbf V_b\leftarrow\frac{\mathbf V_b}{\max(1,\;|\mathbf V_b|/1.2)}\qquad \mathbf q_b\leftarrow(\mathbf q_b+\mathbf V_b)\bmod 900$$</div>
+<p class="dim">A form feels every other form but not itself, and leans very slightly, by $\mathbf e$, toward its nearest circle $\mathbf p_{\text{near}}$. $\operatorname{sgn}$ is only the sign, +1 or −1, in each direction. It starts with $0.16\,U-0.08$ each way.</p>
+</section>
+
+<section id="m-mass" data-chip="Weight and size"><h2>Weight, size and swallowing</h2>
+<h3>Birth</h3>
+<div class="eq">$$M_b=2+0.25\,D\qquad \mathbf q_b=\big\lfloor\operatorname{clamp}(\bar{\mathbf p},\,80,\,820)\big\rfloor$$</div>
+<p class="dim">$D$ is the number of demands in the law it was born under. $\bar{\mathbf p}$ is the average place of the largest gathering, kept at least 80 from every edge, so a form appears in the middle of the crowd that made it.</p>
+<h3>Growing, every frame</h3>
+<div class="eq">$$c=\#\{\,i:|\mathbf p_i-\mathbf q_b|<50\,\}\qquad M_b\leftarrow M_b+0.0004\,\min(4,\,c)$$</div>
+<p class="dim">Close circles feed it, four at most.</p>
+<h3>Swallowing</h3>
+<div class="eq">$$|w(\mathbf q_o-\mathbf q_b)|<40\qquad 2M_o\le M_b$$</div>
+<div class="eq">$$\mathbf V_b\leftarrow\frac{M_b\mathbf V_b+M_o\mathbf V_o}{M_b+M_o}\qquad M_b\leftarrow M_b+M_o$$</div>
+<p class="dim">When form $o$ is that close and at most half as heavy, form $b$ takes it in. Weight and momentum both carry over, as when two things stick together. Then the form rests for 45 seconds before it can swallow again.</p>
+<h3>Size on screen</h3>
+<div class="eq">$$B=50+26\sqrt{M_b}\qquad\text{width}=B\,\Big(1+0.08\sin\!\big(\tfrac{t}{\tau}+\beta\big)\Big)$$</div>
+<p class="dim">It breathes by 8%. $t$ is time in milliseconds, $\beta$ is a random start, and $\tau$ is 600, or 90 once the weight passes three quarters of the critical mass. A fast flutter means it is close to breaking.</p>
+</section>
+
+<section id="m-boom" data-chip="Breaking"><h2>Breaking apart</h2>
+<div class="eq">$$M_b\ge M_{\text{crit}}$$</div>
+<p>The critical mass is <span class="live" data-now="crit"></span>. The heaviest form now weighs <span class="live" data-now="top"></span>.</p>
+<div class="eq">$$N=10+\lfloor 10\,U\rfloor\qquad m=\frac{0.25\,M_b}{N}\qquad |\mathbf v|=1+2.5\,U$$</div>
+<p class="dim">$N$ pieces fly off in random directions and share a quarter of the weight.</p>
+<div class="eq">$$\theta_i\leftarrow\operatorname{atan2}(\Delta_y,\Delta_x)\qquad \mathbf g_i\leftarrow 0.8\,\frac{\boldsymbol\Delta}{|\boldsymbol\Delta|}\qquad \boldsymbol\Delta=w(\mathbf p_i-\mathbf q_b)$$</div>
+<p class="dim">Every circle within 250 units turns and is thrown straight outward.</p>
+<div class="eq">$$\alpha_j=2\pi U_0+\tfrac{2\pi j}{3}\qquad D=130+60\,U\qquad \mathbf q_j=\big(\mathbf q_b+D\,(\cos\alpha_j,\sin\alpha_j)\big)\bmod 900$$</div>
+<p class="dim">Three small forms, $j=0,1,2$, are left around the spot, each with weight 2 and two demands drawn from the parent’s. $U_0$ is one draw shared by all three.</p>
+<h3>The pieces, every frame</h3>
+<div class="eq">$$\mathbf v\leftarrow 0.99\,\big(\mathbf v+\mathbf a(\mathbf q)\big)\qquad \mathbf q\leftarrow(\mathbf q+\mathbf v)\bmod 900$$</div>
+<p class="dim">Gravity bends them too. After 120 frames, a piece that comes within 30 units of a form joins it and adds its weight $m$.</p>
+<p><b>Weight is not kept here.</b> At the usual 36, the pieces carry off 9 and the three small forms 6. The other 21 is gone. A real explosion would not lose it.</p>
+</section>
+
+<section id="m-draw" data-chip="How forms are drawn"><h2>How the forms are drawn</h2>
+<p>One seed number fixes the whole form. It feeds a small number generator, known as mulberry32, and every $U$ in this part comes from it, so the same seed always draws the same form. Everything is kept to 32-bit whole numbers:</p>
+<div class="eq">$$\begin{aligned}s&\leftarrow s+\text{6D2B79F5}_{16}\\ t&\leftarrow\big(s\oplus(s\gg15)\big)\times(1\vee s)\\ t&\leftarrow t\oplus\Big(t+\big(t\oplus(t\gg7)\big)\times(61\vee t)\Big)\\ U&=\big(t\oplus(t\gg14)\big)\,/\,2^{32}\end{aligned}$$</div>
+<p class="dim">$\oplus$ is exclusive or, $\vee$ is or, and $\gg$ moves the bits to the right. $s$ starts as the seed and carries on from draw to draw.</p>
+<p>The first $U$ sets the color, a hue of $360\,U$. The second picks one of the five below. Then, in 4 of 10 forms, a second one of the five is laid on top, 150 degrees around the color wheel. Each is drawn on a sheet 600 wide.</p>
+<h3>De Jong attractor</h3>
+<div class="eq" id="dr-0">$$\begin{aligned}x'&=\sin(a\,y)-\cos(b\,x)\\ y'&=\sin(c\,x)-\cos(d\,y)\end{aligned}$$</div>
+<p class="dim">Start at (0.1, 0.1), put each point back in, and draw 40,000 dots at 125 times their value (more when saved large). $a,b,c,d=6U-3$. If the first 2,000 points visit 500 or fewer small cells, new numbers are drawn, up to 30 times.</p>
+<h3>Superformula</h3>
+<div class="eq" id="dr-1">$$\rho(\varphi)=\Big(\big|\cos\tfrac{m\varphi}{4}\big|^{n_2}+\big|\sin\tfrac{m\varphi}{4}\big|^{n_2}\Big)^{-1/n_1}$$</div>
+<div class="eq">$$\text{radius}=7.4\,k\,\frac{\rho(\varphi)}{\rho_{\max}}\qquad\text{angle}=\varphi+k\,\omega$$</div>
+<p class="dim">Johan Gielis’s formula, with one shared power $n_2$. It is drawn as 36 nested rings, $k=1$ to $36$, each turned a little more. $m=2(1+\lfloor7U\rfloor)$, $n_1=0.3+3U$, $n_2=0.3+6U$, $\omega=0.2(U-\tfrac12)$.</p>
+<h3>Harmonograph</h3>
+<div class="eq" id="dr-2">$$K=135\,e^{-0.006\,t}\qquad\begin{aligned}x&=K\,\big(\sin(f_1t+o_1)+\sin(f_2t+o_2)\big)\\ y&=K\,\big(\sin(f_3t+o_3)+\sin(f_4t+o_4)\big)\end{aligned}$$</div>
+<p class="dim">Four swinging pendulums that slowly die down, for $t$ from $0$ to $270$. $f=1+\lfloor5U\rfloor+0.03(U-\tfrac12)$, $o=2\pi U$.</p>
+<h3>Branching tree</h3>
+<div class="eq" id="dr-3">$$L_0=280\,(1-h)\qquad L_{n+1}=h\,L_n\qquad \text{turn}=\pm\alpha+\kappa$$</div>
+<div class="eq">$$x=L_n\,t\qquad y=2\,\kappa\,L_n\,t\,(1-t)$$</div>
+<p class="dim">Every branch is the curve above, for $t$ from $0$ to $1$, and ends in two shorter ones, seven levels deep. The whole tree is repeated around a circle. $\text{arms}=3+\lfloor9U\rfloor$, $\alpha=0.2+1.3U$, $h=0.6+0.15U$, $\kappa=0.6(U-\tfrac12)$.</p>
+<h3>Times table on a circle</h3>
+<div class="eq" id="dr-4">$$P_i=270\,\big(\cos\tfrac{2\pi i}{n},\,\sin\tfrac{2\pi i}{n}\big)\qquad P_i\;\longrightarrow\;\rho\,P_{\,(i\,k)\bmod n}$$</div>
+<p class="dim">$n$ straight lines, from point $i$ to point $i$ times $k$, on a ring $\rho$ times as large. $n=150+\lfloor200U\rfloor$, $k=2+\lfloor60U\rfloor$, $\rho=0.3+0.7U$.</p>
+</section>
+
+<section id="m-rare" data-chip="One in a million"><h2>One in a million</h2>
+<div class="eq">$$U<\frac{1}{1{,}000{,}000}$$</div>
+<p>Every second you watch has this chance, 0.0001%, of the world leaving its square. That is about once in 11.6 days of watching without a break, and the speed control cannot hurry it. <span class="live" data-now="rare"></span></p>
+<div><button id="rehearse">See a rehearsal</button></div>
+<p class="dim">A rehearsal shows the whole event, about a minute long. What it leaves behind fades after 45 seconds, so it does not count.</p>
+<h3>Why it can happen</h3>
+<p>Leaving one edge brings a circle back at the opposite one. So the world was never really a square: its edges are already joined. Joining both pairs of edges without stretching anything needs four directions, and the event does exactly that.</p>
+<div class="eq">$$\begin{aligned}X&=\tfrac{1}{\kappa}\sin\kappa u\\ Y&=\tfrac{1}{\kappa}\sin\kappa v\end{aligned}$$ $$\begin{aligned}Z&=C-\tfrac{1}{\kappa}(1-\cos\kappa u)\\ H&=C-\tfrac{1}{\kappa}(1-\cos\kappa v)\end{aligned}$$</div>
+<div class="eq">$$C=\frac{1}{\kappa}\Big(1-\frac{\sin\kappa\pi}{\kappa\pi}\Big)$$</div>
+<p class="dim">$u$ and $v$ are the place in the world, each from $-\pi$ to $\pi$. $\kappa$ is how far it has curled, from almost 0, flat, to 1, closed. $H$ is the fourth direction, and $C$ only keeps the shape centered. At $\kappa=1$ it is known as a Clifford torus.</p>
+<div class="eq">$$Z\leftarrow Z\cos\omega-H\sin\omega\qquad H\leftarrow Z\sin\omega+H\cos\omega$$</div>
+<p class="dim">Both at once. It turns through the fourth direction, one full turn of $\omega$, and the world turns inside out on the way.</p>
+<div class="eq">$$\text{shadow}=\frac{1.5}{1.5-H}\,(X,\,Y,\,Z)$$</div>
+<p class="dim">We cannot see four directions, so you see its shadow in three. The other worlds around it are the same shape at other turns, with your own world on them in other colors. The glassy color, the grid lines and the stars are only how it is lit.</p>
+<h3>What it leaves behind</h3>
+<div class="eq">$$\begin{aligned}a&=\cos\eta\,\cos(\alpha+\xi)\\ b&=\cos\eta\,\sin(\alpha+\xi)\end{aligned}$$ $$\begin{aligned}c&=\sin\eta\,\cos\alpha\\ d&=\sin\eta\,\sin\alpha\end{aligned}$$</div>
+<p class="dim">A sixth kind of form, 27 rings of the Hopf fibration. $\alpha$ goes once around each ring, $\xi$ takes 9 even steps, and $\eta$ is $0.45$, $0.785$ or $1.12$. Every ring is linked through every other one.</p>
+<div class="eq">$$b'=b\cos T-d\sin T\qquad d'=b\sin T+d\cos T$$</div>
+<div class="eq">$$x=\frac{72\,a}{1.45-d'}\qquad y=\frac{72\,(0.8\,b'+0.6\,c)}{1.45-d'}$$</div>
+<p class="dim">$T$ grows by $0.006$ each frame, so it keeps turning through the fourth direction. It drifts in a straight line at $0.35$ units a frame, and answers to no law: no gravity, no pushes, no swallowing, no end.</p>
+</section>
+
+<section id="m-not" data-chip="Not formulas"><h2>What is not a formula</h2>
+<p>These are plain rules, choices or chance. No equation decides them.</p>
+<ul>
+<li>Every step has a 1 in 1,500 chance that one later step of the law is rewritten.</li>
+<li>A newborn starts to act after 6 seconds. It can feed, swallow and break after 7.</li>
+<li>At most 20 forms live at once. When a new one comes, the oldest fades into the background.</li>
+<li>At most 200 loose pieces fly at once. The oldest stay behind as marks.</li>
+<li>Names are drawn at random from 16 short sounds, two or three at a time.</li>
+<li>The limits, rests and strengths (45 seconds, 1.2, 0.8, 170, a quarter of the weight and so on) were chosen by hand to keep the world alive and calm. They come from no theory.</li>
+</ul>
+</section>
+</div>
+
+<div class="tab" id="controls" hidden>
+<label for="speed"><span>Speed of time</span><b id="sv">4×</b><input id="speed" type="range" min="1" max="30" value="4"><span class="dim small">Circle steps per frame. The law runs on circle steps too, so births come sooner. Forms keep their own pace.</span></label>
+<label for="grav"><span>Gravity</span><b id="gv">1×</b><input id="grav" type="range" min="0" max="4" step=".5" value="1"><span class="dim small">$G$ in the gravity equation. At 0 only the eight pushes are left.</span></label>
+<label for="crit"><span>Critical mass</span><b id="cv">36</b><input id="crit" type="range" min="14" max="60" value="36"><span class="dim small">The weight at which a form breaks apart.</span></label>
+<div id="shelfbox" hidden><h2>Born while you watched</h2><p class="dim small">Tap one to see it large.</p><div id="shelf"></div></div>
+<div><button id="clear">Empty the world</button></div>
+<p class="dim small">Your world and these settings are kept only in this browser: how many laws and births, the last 500 laws, each form’s seed, name, place, weight and demands, and any rare visitor. The page sends nothing anywhere.</p>
+</div>
+</div>
+<div id="syms" hidden><i data-s="0">$0$</i><i data-s="1">$1$</i><i data-s="2">$2$</i><i data-s="3">$3$</i><i data-s="4">$4$</i><i data-s="5">$5$</i><i data-s="6">$6$</i><i data-s="7">$7$</i><i data-s="8">$8$</i><i data-s="9">$9$</i><i data-s=".">$.$</i><i data-s="−">$-$</i><i data-s="=">$=$</i><i data-s="a">$a$</i><i data-s="b">$b$</i><i data-s="c">$c$</i><i data-s="d">$d$</i><i data-s="m">$m$</i><i data-s="n1">$n_1$</i><i data-s="n2">$n_2$</i><i data-s="ω">$\omega$</i><i data-s="f1">$f_1$</i><i data-s="f2">$f_2$</i><i data-s="f3">$f_3$</i><i data-s="f4">$f_4$</i><i data-s="o1">$o_1$</i><i data-s="o2">$o_2$</i><i data-s="o3">$o_3$</i><i data-s="o4">$o_4$</i><i data-s="arms">$\text{arms}$</i><i data-s="α">$\alpha$</i><i data-s="h">$h$</i><i data-s="κ">$\kappa$</i><i data-s="n">$n$</i><i data-s="k">$k$</i><i data-s="ρ">$\rho$</i><i data-s="P">$P$</i></div>
+<script>
+/*APP*/
+</script>
+</body>
+</html>

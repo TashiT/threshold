@@ -1,0 +1,16 @@
+{
+  "name": "threshold",
+  "private": true,
+  "description": "An endless generative artwork. Drifting circles must meet a changing law, step by step, before a new form is born, and every form then bends the circles that made it.",
+  "scripts": {
+    "build": "node src/build.js index.html",
+    "test": "node tests/drawing.js index.html && node tests/formulas.js index.html && node tests/same.js tests/baseline.html index.html"
+  },
+  "devDependencies": {
+    "@fontsource-variable/stix-two-text": "6.0.1",
+    "@mathjax/mathjax-newcm-font": "4.1.3",
+    "@mathjax/src": "4.1.3",
+    "@sparticuz/chromium": "158.0.1",
+    "playwright-core": "1.66.1"
+  }
+}

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Threshold</title>
+<meta name="claude:search" content="Threshold is an endless generative artwork in which drifting circles must satisfy a changing list of difficult conditions before a new random form is born, then lives on and pushes the circles around according to the demands that made it, pulling on everything with gravity and bursting into pieces when they grow too heavy. Watch the progress, change the speed, and save the forms as images.">
+<style>
+:root{--bg:#f4f2ec;--ink:#1b1b22;--mid:#6d6b66;--panel:#fff;--line:#ddd9cf;--hot:#c4572f}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101015;--ink:#eeece6;--mid:#9b99a3;--panel:#1a1a22;--line:#33333f;--hot:#f0a060}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101015;--ink:#eeece6;--mid:#9b99a3;--panel:#1a1a22;--line:#33333f;--hot:#f0a060}
+*{box-sizing:border-box;margin:0}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{display:flex;flex-wrap:wrap;gap:16px;padding:16px;align-items:flex-start}
+#stage{flex:3 1 320px;max-width:900px;position:relative;aspect-ratio:1;background:#0a0c16;border-radius:10px;overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.born{animation:born 7s ease forwards}
+@keyframes born{0%{opacity:0;transform:scale(.1)}15%,55%{opacity:1;transform:none}88%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(.133)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.133)}}
+.held{opacity:1;background:#0a0c16}
+aside{flex:1 1 260px;background:var(--panel);border-radius:10px;padding:18px}
+h1{font:500 26px Georgia,serif}p{color:var(--mid);margin:6px 0}
+ol{padding-left:20px;margin:12px 0}li{padding:6px 0;border-bottom:1px solid var(--line);color:var(--mid)}
+li.done{text-decoration:line-through}li.now{color:var(--ink);font-weight:600}li.now span{color:var(--hot)}
+button{font:inherit;color:var(--ink);background:var(--line);border:0;border-radius:7px;padding:8px 12px;cursor:pointer;margin:4px 4px 4px 0}
+input{width:100%;accent-color:var(--hot)}
+#shelf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#shelf canvas{width:72px;height:72px;background:#0a0c16;border-radius:6px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<div id="stage"><canvas id="w" width="900" height="900"></canvas><canvas id="old" width="900" height="900"></canvas><canvas id="life" width="900" height="900"></canvas><canvas id="big" width="900" height="900" style="opacity:0"></canvas></div>
+<aside>
+<h1>Threshold</h1><p>Something new is born only when every demand is met, in order. Then it lives, and bends the world by the law that made it.</p>
+<p id="count"></p><ol id="law"></ol><p id="note" role="status"></p>
+<label>Speed of time: <b id="sv">4×</b><input id="speed" type="range" min="1" max="30" value="4"></label>
+<label>Gravity: <b id="gv">1×</b><input id="grav" type="range" min="0" max="4" step=".5" value="1"></label>
+<label>Critical mass: <b id="cv">36</b><input id="crit" type="range" min="14" max="60" value="36"></label>
+<button id="pause">Pause</button><button id="clear">Empty the world</button><button id="save" hidden>Save 4096 px</button>
+<p id="name"></p><div id="shelf"></div>
+</aside>
+</main>
+<script>
+const R=Math.random,pick=a=>a[R()*a.length|0],W=900,TAU=Math.PI*2;
+const E=Array.from({length:34},(_,i)=>({x:R()*W,y:R()*W,a:R()*TAU,r:35+R()*45,k:i%2}));E.forEach(e=>{e.r0=e.r;e.gx=e.gy=0});
+const M={gather:v=>`one gathering of ${v} or more`,touch:v=>`${v} touches at once`,alone:v=>`${v} beings touching no one`,accord:v=>`${v} heading the same way`,triad:v=>`${v} trios, all three touching`,mixed:v=>`${v} touches between opposite colors`,quarter:v=>`${v} crowded into one quarter`,heart:v=>`an empty center, radius ${v}`};
+const KEYS=Object.keys(M),S={};
+let links=[],group=[],m={},law,past,influence=()=>{},tk=0,p=0,level=0,wait=0,note='';
+function move(){for(const e of E){e.a+=(R()-.5)*.12;influence(e);e.x=(e.x+Math.cos(e.a)*1.4+e.gx+W)%W;e.y=(e.y+Math.sin(e.a)*1.4+e.gy+W)%W}}
+function measure(){
+  links=[];group=[];const adj=E.map(()=>[]),q=[0,0,0,0],seen=[];let heart=W,triad=0,mixed=0,accord=0;
+  E.forEach((a,i)=>{q[(a.x>450)+2*(a.y>450)]++;heart=Math.min(heart,Math.hypot(a.x-450,a.y-450));
+    for(let j=i+1;j<E.length;j++){const b=E[j];if(Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r){links.push([i,j]);adj[i].push(j);adj[j].push(i);if(a.k!==b.k)mixed++}}});
+  for(const[i,j]of links)for(const k of adj[i])if(k>j&&adj[j].includes(k))triad++;
+  E.forEach((_,i)=>{if(seen[i])return;const g=[i];seen[i]=1;for(let n=0;n<g.length;n++)for(const b of adj[g[n]])if(!seen[b]){seen[b]=1;g.push(b)}if(g.length>group.length)group=g});
+  const h=E.map(e=>(e.a%TAU+TAU)%TAU).sort((a,b)=>a-b),h2=h.concat(h.map(v=>v+TAU));
+  for(let i=0,j=0;i<h.length;i++){while(h2[j]<h[i]+.77)j++;accord=Math.max(accord,j-i)}
+  return m={gather:group.length,touch:links.length,alone:adj.filter(a=>!a.length).length,accord,triad,mixed,quarter:Math.max(...q),heart:heart|0};
+}
+for(let t=0;t<8000;t++){move();if(t%10===0){measure();for(const k of KEYS)(S[k]=S[k]||[]).push(m[k])}}
+const need=(k,q)=>{const s=[...S[k]].sort((a,b)=>a-b);return[k,Math.max(1,s[q*(s.length-1)|0])]};
+const social=['gather','touch','triad','mixed'];
+function demand(l){
+  const a=pick(KEYS);if(R()>Math.min(.7,.4+l*.05))return[need(a,Math.min(.97,.92+l*.005))];
+  let b;do b=pick(KEYS);while(b===a||(a==='alone'&&social.includes(b))||(b==='alone'&&social.includes(a)));
+  return[need(a,.75),need(b,.75)];
+}
+const newLaw=l=>Array.from({length:5+Math.min(3,l>>1)},()=>demand(l));
+law=newLaw(0);
+function tick(){
+  move();measure();wait++;if(++tk%10===0)for(const k of KEYS){S[k].push(m[k]);S[k].shift()}
+  if(wait>45&&law[p].every(([k,v])=>m[k]>=v)){p++;wait=0;if(p===law.length){p=0;past=law;law=newLaw(++level);note='All demands met. A new law begins.';return true}}
+  else if(wait>3600){law[p]=demand(level);note=`Step ${p+1} waited too long and was rewritten. One step lost.`;p=Math.max(0,p-1);wait=0}
+  if(R()<1/1500&&p<law.length-1){const i=p+1+(R()*(law.length-p-1)|0);law[i]=demand(level);note=`The law shifted: step ${i+1} changed.`}
+  return false;
+}
+//UI
+const $=id=>document.getElementById(id),w=$('w').getContext('2d');
+function rng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+const hsl=(h,a)=>`hsla(${h},80%,66%,${a})`;
+const path=(x,n,f)=>{x.beginPath();for(let i=0;i<=n;i++)x.lineTo(...f(i));x.stroke()};
+const KINDS=[
+(x,r,h,size)=>{let a,b,c,d;const f=(u,v)=>[Math.sin(a*v)-Math.cos(b*u),Math.sin(c*u)-Math.cos(d*v)];
+  for(let t=0;t<30;t++){[a,b,c,d]=[0,0,0,0].map(()=>r()*6-3);let z=[.1,.1];const cells=new Set();for(let i=0;i<2000;i++){z=f(...z);cells.add((z[0]*20|0)+','+(z[1]*20|0))}if(cells.size>500)break}
+  let z=[.1,.1];const n=40000*(size/600)**1.5,d0=.9*Math.sqrt(600/size);x.fillStyle=hsl(h,.35);for(let i=0;i<n;i++){z=f(...z);x.fillRect(z[0]*125,z[1]*125,d0,d0)}},
+(x,r,h)=>{const s=2*(1+(r()*7|0)),n1=.3+r()*3,n2=.3+r()*6,tw=(r()-.5)*.2,f=q=>(Math.abs(Math.cos(s*q/4))**n2+Math.abs(Math.sin(s*q/4))**n2)**(-1/n1);
+  let top=0;for(let i=0;i<400;i++)top=Math.max(top,f(i/400*TAU));x.strokeStyle=hsl(h,.4);
+  for(let k=1;k<=36;k++)path(x,400,i=>{const q=i/400*TAU,d=f(q)/top*k*7.4;return[Math.cos(q+k*tw)*d,Math.sin(q+k*tw)*d]})},
+(x,r,h)=>{const f=[0,0,0,0].map(()=>1+(r()*5|0)+(r()-.5)*.03),o=f.map(()=>r()*TAU);x.lineWidth=.7;
+  for(let c=0;c<45;c++){x.strokeStyle=hsl(h+c*2,.45);path(x,200,i=>{const t=(c*200+i)*.03,k=135*Math.exp(-t*.006),s=n=>Math.sin(t*f[n]+o[n]);return[(s(0)+s(1))*k,(s(2)+s(3))*k]})}},
+(x,r,h)=>{const arms=3+(r()*9|0),ang=.2+r()*1.3,sh=.6+r()*.15,curl=(r()-.5)*.6;
+  const br=(L,d)=>{x.strokeStyle=hsl(h+d*14,.55);x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(L/2,L*curl,L,0);x.stroke();if(!d)return;for(const s of[-1,1]){x.save();x.translate(L,0);x.rotate(s*ang+curl);br(L*sh,d-1);x.restore()}};
+  for(let i=0;i<arms;i++){x.save();x.rotate(i/arms*TAU);br(280*(1-sh),6);x.restore()}},
+(x,r,h)=>{const n=150+(r()*200|0),k=2+(r()*60|0),in_=.3+r()*.7,pt=(i,d)=>[Math.cos(i/n*TAU)*d,Math.sin(i/n*TAU)*d];
+  for(let i=0;i<n;i++){x.strokeStyle=hsl(h+i/n*90,.35);path(x,1,j=>j?pt(i*k%n,270*in_):pt(i,270))}}];
+function form(seed,size){
+  const r=rng(seed),c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
+  x.translate(size/2,size/2);x.scale(size/600,size/600);x.globalCompositeOperation='lighter';
+  const h=r()*360,i=r()*5|0;KINDS[i](x,r,h,size);if(r()<.4){x.lineWidth=1;KINDS[(i+1+(r()*4|0))%5](x,r,h+150,size)}return c;
+}
+let chosen=null,born=0,frame=0,paused=false,saver;
+function show(f,cls){const b=$('big'),x=b.getContext('2d');x.clearRect(0,0,900,900);x.drawImage(f.c,0,0,900,900);b.className='';b.style.opacity=cls==='held'?'':0;void b.offsetWidth;b.className=cls;chosen=f;$('name').textContent=`${f.name}, born under law ${f.law}. Birth mass ${f.w.length}. It ${[...new Set(f.w)].map(k=>DOES[k]).join(', ')}.`;if(saver)$('save').hidden=false}
+const old=$('old').getContext('2d'),life=$('life').getContext('2d'),STORE='threshold-world';
+let beings=[],kept=[],queue=[],armed=false,gravity=1;
+const wrap=d=>((d+450)%W+W)%W-450;
+function pull(x,y,b,G){const dx=wrap(b.x-x),dy=wrap(b.y-y),k=G*gravity*b.mass/(dx*dx+dy*dy+1600)**1.5;return[dx*k,dy*k]}
+$('grav').oninput=e=>{gravity=+e.target.value;$('gv').textContent=e.target.value+'×'};
+function keep(){try{localStorage.setItem(STORE,JSON.stringify({level,born,kept}))}catch(e){}}
+function settle(f,c,t0){
+  f.w=f.w||[KEYS[f.seed%8],KEYS[(f.seed>>3)%8]];const pw={};for(const k of f.w)pw[k]=Math.min(1,(pw[k]||0)+.5);
+  const s=document.createElement('canvas');s.width=s.height=240;s.getContext('2d').drawImage(c,0,0,240,240);
+  beings.push({f,s,t0,pw,mass:f.w.length,ph:R()*TAU,dir:R()*TAU,x:f.x,y:f.y,vx:R()*.16-.08,vy:R()*.16-.08,rot:0,spin:R()*.002-.001});
+  if(beings.length>40){const b=beings.shift();old.globalCompositeOperation='destination-out';old.fillStyle='rgba(0,0,0,.015)';old.fillRect(0,0,W,W);old.globalCompositeOperation='source-over';old.globalAlpha=.3;old.drawImage(b.s,b.x-60,b.y-60,120,120);old.globalAlpha=1}
+}
+function inhabit(){
+  if(queue.length){const f=queue.shift();settle(f,form(f.seed,600),-1e9)}
+  life.clearRect(0,0,W,W);const now=performance.now();
+  for(const b of beings){const a=Math.min(1,(now-b.t0-6000)/900);if(a<=0)continue;
+    const near=E.map(e=>[Math.hypot(e.x-b.x,e.y-b.y),e]).sort((u,v)=>u[0]-v[0]).slice(0,3),t=near[0][1];
+    for(const o of beings)if(o!==b&&now-o.t0>=6000){const[u,v]=pull(b.x,b.y,o,3);b.vx+=u;b.vy+=v}
+    b.vx=(b.vx+Math.sign(t.x-b.x)*.0002)*.999;b.vy=(b.vy+Math.sign(t.y-b.y)*.0002)*.999;
+    const sp=Math.max(1,Math.hypot(b.vx,b.vy)/1.2);b.vx/=sp;b.vy/=sp;
+    b.x=(b.x+b.vx+W)%W;b.y=(b.y+b.vy+W)%W;b.rot+=b.spin;b.dir+=.004;
+    life.strokeStyle=hsl(KEYS.indexOf(b.f.w[b.f.w.length-1])*45,.4*a);for(const[d,e]of near)if(d<170)path(life,1,n=>n?[e.x,e.y]:[b.x,b.y]);
+    const z=(50+26*Math.sqrt(b.mass))*(1+.08*Math.sin(now/(b.mass>crit*.75?90:600)+b.ph));
+    life.save();life.globalAlpha=.9*a;life.translate(b.x,b.y);life.rotate(b.rot);life.drawImage(b.s,-z/2,-z/2,z,z);life.restore()}
+  cosmos(now);
+}
+let shards=[],booms=[],crit=36;
+$('crit').oninput=e=>{crit=+e.target.value;$('cv').textContent=crit};
+function gone(b){beings.splice(beings.indexOf(b),1);kept=kept.filter(f=>f.seed!==b.f.seed);keep()}
+function explode(b){
+  const n=10+(R()*10|0);
+  for(let i=0;i<n;i++){const s=document.createElement('canvas');s.width=s.height=64;const x=s.getContext('2d'),h=R()*360,c=3+(R()*4|0);
+    x.beginPath();for(let j=0;j<c;j++){const q=(j+R()*.7)/c*TAU,d=8+R()*24;x.lineTo(32+Math.cos(q)*d,32+Math.sin(q)*d)}x.closePath();
+    x.fillStyle=hsl(h,.3);x.fill();x.strokeStyle=hsl(h,.9);x.lineWidth=3;x.stroke();x.clip();x.drawImage(b.s,40+R()*96,40+R()*96,64,64,0,0,64,64);
+    const q=R()*TAU,v=1+R()*2.5;shards.push({s,x:b.x,y:b.y,vx:Math.cos(q)*v,vy:Math.sin(q)*v,rot:q,spin:R()*.1-.05,z:14+R()*26,mass:b.mass*.5/n,age:0})}
+  for(const e of E){const dx=wrap(e.x-b.x),dy=wrap(e.y-b.y),d=Math.hypot(dx,dy)||1;if(d<250){e.a=Math.atan2(dy,dx);e.gx=dx/d*.8;e.gy=dy/d*.8}}
+  booms.push({x:b.x,y:b.y,t:0});gone(b);
+}
+function cosmos(now){
+  const ripe=b=>now-b.t0>=7000&&beings.includes(b);
+  for(const b of [...beings]){if(!ripe(b))continue;
+    b.mass+=E.filter(e=>Math.hypot(e.x-b.x,e.y-b.y)<50).length*.0008;
+    for(const o of [...beings])if(o!==b&&ripe(o)&&o.mass<=b.mass&&Math.hypot(wrap(o.x-b.x),wrap(o.y-b.y))<40){
+      const t=b.mass+o.mass;b.vx=(b.vx*b.mass+o.vx*o.mass)/t;b.vy=(b.vy*b.mass+o.vy*o.mass)/t;b.mass=t;gone(o)}
+    if(b.mass>=crit)explode(b);
+  }
+  shards=shards.filter(p=>{p.age++;
+    for(const b of beings){if(!ripe(b))continue;const[u,v]=pull(p.x,p.y,b,3);p.vx+=u;p.vy+=v;
+      if(p.age>120&&Math.hypot(wrap(b.x-p.x),wrap(b.y-p.y))<30){b.mass+=p.mass;return false}}
+    p.vx*=.99;p.vy*=.99;p.x=((p.x+p.vx)%W+W)%W;p.y=((p.y+p.vy)%W+W)%W;p.rot+=p.spin;
+    life.save();life.translate(p.x,p.y);life.rotate(p.rot);life.drawImage(p.s,-p.z/2,-p.z/2,p.z,p.z);life.restore();return true});
+  while(shards.length>200){const p=shards.shift();old.globalAlpha=.5;old.drawImage(p.s,p.x-p.z/2,p.y-p.z/2,p.z,p.z);old.globalAlpha=1}
+  booms=booms.filter(o=>{o.t++;life.strokeStyle=`rgba(255,230,190,${1-o.t/50})`;life.lineWidth=3;life.beginPath();life.arc(o.x,o.y,o.t*6,0,TAU);life.stroke();return o.t<50});
+  life.lineWidth=1;
+}
+const DOES={gather:'pulls circles together',touch:'swells them',alone:'drives them apart',accord:'turns them one way',triad:'holds them in a ring',mixed:'swirls the two colors against each other',quarter:'herds them toward its quarter',heart:'clears the center'};
+influence=e=>{let fx=0,fy=0;const now=performance.now();e.r+=(e.r0-e.r)*.02;
+  for(const b of beings){if(now-b.t0<6000)continue;const dx=b.x-e.x,dy=b.y-e.y,d=Math.hypot(dx,dy)||1;if(d>170)continue;
+    const s=1-d/170,ux=dx/d,uy=dy/d;
+    for(const k in b.pw){const v=b.pw[k]*s;
+      if(k==='gather'){fx+=ux*v;fy+=uy*v}
+      else if(k==='alone'){fx-=ux*v;fy-=uy*v}
+      else if(k==='touch')e.r=Math.min(e.r0*1.4,e.r+v);
+      else if(k==='accord')e.a+=Math.sin(b.dir-e.a)*.12*v;
+      else if(k==='triad'){const g=(d-60)/60*v;fx+=ux*g;fy+=uy*g}
+      else if(k==='mixed'){const q=e.k?v:-v;fx-=uy*q;fy+=ux*q}
+      else if(k==='quarter'){fx+=((b.x>450?675:225)-e.x)/300*v;fy+=((b.y>450?675:225)-e.y)/300*v}
+      else{const cx=e.x-450,cy=e.y-450,c=Math.hypot(cx,cy)||1;fx+=cx/c*v;fy+=cy/c*v}}}
+  const n=Math.max(1,Math.hypot(fx,fy)/1.2);e.x+=fx/n;e.y+=fy/n;
+  let ax=0,ay=0;for(const b of beings){if(now-b.t0<6000)continue;const[u,v]=pull(e.x,e.y,b,3);ax+=u;ay+=v}
+  e.gx=(e.gx+ax)*.99;e.gy=(e.gy+ay)*.99;const c=Math.max(1,Math.hypot(e.gx,e.gy)/.8);e.gx/=c;e.gy/=c};
+function birth(){
+  const mean=k=>Math.max(80,Math.min(820,group.reduce((s,i)=>s+E[i][k],0)/group.length))|0;
+  const syl=()=>pick(['vel','or','ith','um','ka','sor','ne','lu','qua','ez','mor','ae','is','ro','thy','an']);
+  let n=syl()+syl()+(R()<.5?syl():'');const f={seed:R()*2**31|0,name:n[0].toUpperCase()+n.slice(1),law:level,x:mean('x'),y:mean('y'),w:past.flat().map(c=>c[0])},g={...f,c:form(f.seed,600)};
+  $('big').style.setProperty('--dx',(f.x-450)/9+'%');$('big').style.setProperty('--dy',(f.y-450)/9+'%');
+  born++;show(g,'born');settle(f,g.c,performance.now());kept.push(f);if(kept.length>200)kept.shift();keep();
+  g.c.title=f.name;g.c.onclick=()=>show(g,'held');$('shelf').prepend(g.c);
+  while($('shelf').children.length>12)$('shelf').lastChild.remove();
+}
+function panel(){
+  $('count').textContent=`Law ${level+1} · ${born} born`;$('note').textContent=note;
+  $('law').replaceChildren(...law.map((d,i)=>{const li=document.createElement('li');li.className=i<p?'done':i===p?'now':'';li.textContent=d.map(([k,v])=>M[k](v)).join(' AND at the same moment ');
+    if(i===p){const s=document.createElement('span');s.textContent=` (now ${d.map(([k])=>m[k]).join(' and ')})`;li.append(s)}return li}));
+}
+function loop(){
+  requestAnimationFrame(loop);if(paused)return;
+  for(let i=+$('speed').value;i>0;i--)if(tick())birth();
+  w.fillStyle='rgba(10,12,22,.16)';w.fillRect(0,0,W,W);
+  for(const[i,j]of links){const a=E[i],b=E[j];w.strokeStyle=hsl(a.k!==b.k?300:a.k?25:205,.3);path(w,1,n=>n?[b.x,b.y]:[a.x,a.y])}
+  for(const e of E){w.fillStyle=hsl(e.k?25:205,.9);w.fillRect(e.x-2,e.y-2,4,4);w.strokeStyle=hsl(e.k?25:205,.12);w.beginPath();w.arc(e.x,e.y,e.r,0,TAU);w.stroke()}
+  inhabit();if(frame++%8===0)panel();
+}
+$('speed').oninput=e=>$('sv').textContent=e.target.value+'×';
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+$('stage').onclick=e=>{const big=$('big');if(+getComputedStyle(big).opacity>.1){big.className='';big.style.opacity=0;return}
+  const r=$('stage').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*W;
+  const b=[...beings].reverse().find(b=>Math.hypot(b.x-x,b.y-y)<60);if(b)show({...b.f,c:form(b.f.seed,600)},'held')};
+$('clear').onclick=e=>{const t=e.target;if(!armed){armed=true;t.textContent='Click again to empty';setTimeout(()=>{armed=false;t.textContent='Empty the world'},3000);return}
+  armed=false;t.textContent='Empty the world';beings=[];shards=[];booms=[];kept=[];queue=[];born=0;level=0;p=0;law=newLaw(0);old.clearRect(0,0,W,W);$('shelf').replaceChildren();keep()};
+try{const d=JSON.parse(localStorage.getItem(STORE));if(d){level=d.level;born=d.born;kept=d.kept;queue=[...kept];law=newLaw(level)}}catch(e){}
+window.claude?.use?.('downloads').then(d=>{if(!d)return;saver=d;if(chosen)$('save').hidden=false;$('save').onclick=()=>{const f=chosen;form(f.seed,4096).toBlob(b=>b&&d.save({filename:`${f.name}-4096px.png`,data:b}).catch(()=>{}))}});
+loop();
+</script>
+</body>
+</html>
